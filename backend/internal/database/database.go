@@ -64,6 +64,8 @@ func SyncSchemas(db *gorm.DB) error {
 				log.Printf("[AutoMigrate] aviso ao sincronizar %T: %v", m, err)
 			}
 		}
+	} else if db.Dialector.Name() == "postgres" {
+		_ = db.Exec("ALTER TABLE book_reviews ALTER COLUMN rating TYPE NUMERIC(3,1)").Error
 	}
 
 	return nil

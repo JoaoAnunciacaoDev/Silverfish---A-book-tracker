@@ -12,6 +12,20 @@ export const FONT_SIZES: FontSizeOption[] = [
 
 export const DEFAULT_FONT_SIZE = '14px'
 
+export interface FontFamilyOption {
+  label: string
+  value: string
+}
+
+export const FONT_FAMILIES: FontFamilyOption[] = [
+  { label: 'Sans (Padrão)', value: 'inherit' },
+  { label: 'Serif (Livro)', value: 'Georgia, serif' },
+  { label: 'Mono', value: 'monospace' },
+  { label: 'Cursiva', value: 'cursive' },
+]
+
+export const DEFAULT_FONT_FAMILY = 'inherit'
+
 /**
  * Verifica se o conteúdo HTML ou texto está vazio (desconsiderando tags, espaços e zero-width chars).
  */
@@ -108,6 +122,7 @@ export function sanitizeRichText(html: string | null | undefined): string {
       }
       if (name === 'style') {
         const rawFontSize = el.style.fontSize
+        const rawFontFamily = el.style.fontFamily
         const rawTextAlign = el.style.textAlign
         const rawMarginLeft = el.style.marginLeft
         const rawPaddingLeft = el.style.paddingLeft
@@ -116,6 +131,9 @@ export function sanitizeRichText(html: string | null | undefined): string {
         if (rawFontSize) {
           // Permite apenas font-size
           el.style.fontSize = rawFontSize
+        }
+        if (rawFontFamily) {
+          el.style.fontFamily = rawFontFamily
         }
         if (
           rawTextAlign &&

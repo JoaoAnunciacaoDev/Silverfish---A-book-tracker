@@ -5,8 +5,9 @@ export interface BookReview {
   id: string
   user_id: string
   book_id: string
-  rating: number // 0 a 10
+  rating: number // 0 a 10 com step 0.5
   comment: string
+  has_spoiler?: boolean
   created_at: string
   updated_at: string
   user?: User
@@ -16,11 +17,13 @@ export interface BookReview {
 export interface CreateReviewPayload {
   rating: number
   comment?: string
+  has_spoiler?: boolean
 }
 
 export interface UpdateReviewPayload {
   rating?: number
   comment?: string
+  has_spoiler?: boolean
 }
 
 export interface BookReviewsResponse {

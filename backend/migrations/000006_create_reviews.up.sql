@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS book_reviews (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
     book_id TEXT NOT NULL,
-    rating INTEGER NOT NULL,
+    rating NUMERIC(3,1) NOT NULL,
     comment TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

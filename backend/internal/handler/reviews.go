@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -12,8 +13,9 @@ import (
 )
 
 type CreateReviewRequest struct {
-	Rating  *int   `json:"rating"`
-	Comment string `json:"comment"`
+	Rating     *float64 `json:"rating"`
+	Comment    string   `json:"comment"`
+	HasSpoiler bool     `json:"has_spoiler"`
 }
 
 func (r *CreateReviewRequest) Validate() error {
@@ -22,6 +24,11 @@ func (r *CreateReviewRequest) Validate() error {
 	}
 	if *r.Rating < 0 || *r.Rating > 10 {
 		return errors.New("a nota deve estar entre 0 e 10")
+	}
+
+	stepVal := *r.Rating * 2
+	if math.Abs(stepVal-math.Round(stepVal)) > 1e-6 {
+		return errors.New("a nota deve estar em intervalos de 0.5 (ex: 0.5, 1.0, 1.5, ...)")
 	}
 
 	r.Comment = strings.TrimSpace(r.Comment)
@@ -33,13 +40,20 @@ func (r *CreateReviewRequest) Validate() error {
 }
 
 type UpdateReviewRequest struct {
-	Rating  *int    `json:"rating"`
-	Comment *string `json:"comment"`
+	Rating     *float64 `json:"rating"`
+	Comment    *string  `json:"comment"`
+	HasSpoiler *bool    `json:"has_spoiler"`
 }
 
 func (r *UpdateReviewRequest) Validate() error {
-	if r.Rating != nil && (*r.Rating < 0 || *r.Rating > 10) {
-		return errors.New("a nota deve estar entre 0 e 10")
+	if r.Rating != nil {
+		if *r.Rating < 0 || *r.Rating > 10 {
+			return errors.New("a nota deve estar entre 0 e 10")
+		}
+		stepVal := *r.Rating * 2
+		if math.Abs(stepVal-math.Round(stepVal)) > 1e-6 {
+			return errors.New("a nota deve estar em intervalos de 0.5 (ex: 0.5, 1.0, 1.5, ...)")
+		}
 	}
 
 	if r.Comment != nil {
@@ -52,7 +66,7 @@ func (r *UpdateReviewRequest) Validate() error {
 	return nil
 }
 
-// CreateBookReviewHandler cria uma nova avaliação para um livro lido
+// CreateBookReviewHandler cria ou atualiza a avaliação para um livro da estante
 func CreateBookReviewHandler(c *gin.Context) {
 	userVal, _ := c.Get("currentUser")
 	user := userVal.(*schemas.User)
@@ -76,29 +90,54 @@ func CreateBookReviewHandler(c *gin.Context) {
 		return
 	}
 
-	// 2. Verifica se o usuário tem o livro na estante com status "read"
+	// 2. Verifica se o usuário tem o livro na estante
 	var userBook schemas.UserBook
-	if err := db.Where("user_id = ? AND book_id = ? AND status = ?", user.ID, bookID, schemas.StatusRead).First(&userBook).Error; err != nil {
-		sendError(c, http.StatusBadRequest, "você só pode avaliar livros marcados como 'Lidos' na sua estante")
-		return
-	}
-
-	// 3. Impede avaliações duplicadas para o mesmo livro
-	var existingReview schemas.BookReview
-	if err := db.Where("user_id = ? AND book_id = ?", user.ID, bookID).First(&existingReview).Error; err == nil {
-		sendError(c, http.StatusConflict, "você já avaliou este livro. Você pode editar sua avaliação existente.")
+	if err := db.Where("user_id = ? AND book_id = ?", user.ID, bookID).First(&userBook).Error; err != nil {
+		sendError(c, http.StatusBadRequest, "você só pode avaliar livros adicionados à sua estante")
 		return
 	}
 
 	now := time.Now()
+
+	// 3. Se já existe avaliação do usuário para este livro, atualiza suavemente (upsert)
+	var existingReview schemas.BookReview
+	if err := db.Where("user_id = ? AND book_id = ?", user.ID, bookID).First(&existingReview).Error; err == nil {
+		existingReview.Rating = *req.Rating
+		existingReview.Comment = req.Comment
+		existingReview.HasSpoiler = req.HasSpoiler
+		existingReview.UpdatedAt = now
+
+		if err := db.Save(&existingReview).Error; err != nil {
+			sendError(c, http.StatusInternalServerError, "erro ao atualizar avaliação")
+			return
+		}
+
+		_ = RecordActivity(db, user.ID, schemas.ActivityReviewPosted, &bookID, map[string]interface{}{
+			"rating":      existingReview.Rating,
+			"comment":     existingReview.Comment,
+			"has_spoiler": existingReview.HasSpoiler,
+			"book_title":  book.Title,
+		})
+
+		existingReview.User = user
+		existingReview.Book = &book
+
+		c.JSON(http.StatusOK, gin.H{
+			"message": "Avaliação atualizada com sucesso",
+			"review":  existingReview,
+		})
+		return
+	}
+
 	review := schemas.BookReview{
-		ID:        uuid.NewString(),
-		UserID:    user.ID,
-		BookID:    bookID,
-		Rating:    *req.Rating,
-		Comment:   req.Comment,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:         uuid.NewString(),
+		UserID:     user.ID,
+		BookID:     bookID,
+		Rating:     *req.Rating,
+		Comment:    req.Comment,
+		HasSpoiler: req.HasSpoiler,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
 
 	if err := db.Create(&review).Error; err != nil {
@@ -108,9 +147,10 @@ func CreateBookReviewHandler(c *gin.Context) {
 
 	// Emite atividade no feed social
 	_ = RecordActivity(db, user.ID, schemas.ActivityReviewPosted, &bookID, map[string]interface{}{
-		"rating":     review.Rating,
-		"comment":    review.Comment,
-		"book_title": book.Title,
+		"rating":      review.Rating,
+		"comment":     review.Comment,
+		"has_spoiler": review.HasSpoiler,
+		"book_title":  book.Title,
 	})
 
 	review.User = user
@@ -137,15 +177,15 @@ func ListBookReviewsHandler(c *gin.Context) {
 	var count int64
 	db.Model(&schemas.BookReview{}).Where("book_id = ?", bookID).Count(&count)
 	if count > 0 {
-		var sum int64
+		var sum float64
 		db.Model(&schemas.BookReview{}).Where("book_id = ?", bookID).Select("COALESCE(SUM(rating), 0)").Scan(&sum)
-		avgRating = float64(sum) / float64(count)
+		avgRating = sum / float64(count)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"reviews":     reviews,
-		"count":       count,
-		"average":     avgRating,
+		"reviews": reviews,
+		"count":   count,
+		"average": avgRating,
 	})
 }
 
@@ -194,6 +234,9 @@ func UpdateReviewHandler(c *gin.Context) {
 	}
 	if req.Comment != nil {
 		review.Comment = *req.Comment
+	}
+	if req.HasSpoiler != nil {
+		review.HasSpoiler = *req.HasSpoiler
 	}
 	review.UpdatedAt = time.Now()
 

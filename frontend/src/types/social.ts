@@ -55,6 +55,7 @@ export interface ActivityMetadata {
   streak?: number
   rating?: number
   comment?: string
+  has_spoiler?: boolean
   code?: string
   title?: string
   description?: string

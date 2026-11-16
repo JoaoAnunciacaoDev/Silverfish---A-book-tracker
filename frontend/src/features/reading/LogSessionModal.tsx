@@ -1,12 +1,23 @@
 import { useEffect, useState } from 'react'
 import { createReadingSession, updateReadingSession } from '@/api/reading'
+import { createBookReview } from '@/api/reviews'
 import type { UserBook } from '@/types/library'
 import type { ReadingSession } from '@/types/reading'
 import { extractDateOnly, getLocalTodayDateString } from '@/utils/date'
-import { BookOpen, Calendar, CheckCircle, Loader2, NotebookPen, Star, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  BookOpen,
+  Calendar,
+  CheckCircle,
+  Loader2,
+  NotebookPen,
+  Star,
+  X,
+} from 'lucide-react'
 import { triggerConfetti } from '@/components/ui/confetti'
 import { RichTextEditor } from '@/components/ui/RichTextEditor'
 import { isContentEmpty } from '@/components/ui/richText'
+import { StarRating } from '@/components/ui/StarRating'
 
 interface LogSessionModalProps {
   item?: UserBook | null
@@ -49,6 +60,12 @@ export function LogSessionModal({
   const [notes, setNotes] = useState<string>('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Estados opcionais para Avaliação do Livro (na sessão de leitura)
+  const [enableReview, setEnableReview] = useState(false)
+  const [bookRating, setBookRating] = useState<number>(10)
+  const [reviewComment, setReviewComment] = useState('')
+  const [reviewHasSpoiler, setReviewHasSpoiler] = useState(false)
 
   const isEditing = Boolean(editingSession)
 
@@ -94,6 +111,10 @@ export function LogSessionModal({
       setComprehension(4)
       setFeeling('Focado')
       setNotes('')
+      setEnableReview(nextEnd >= bookTotal && bookTotal > 0)
+      setBookRating(10)
+      setReviewComment('')
+      setReviewHasSpoiler(false)
       setError(null)
     }
   }, [activeBook, editingSession, isOpen])
@@ -132,6 +153,19 @@ export function LogSessionModal({
         if (willCompleteBook && !wasCompletedBefore) {
           triggerConfetti()
         }
+
+        if (enableReview && activeBook.book?.id) {
+          try {
+            await createBookReview(activeBook.book.id, {
+              rating: bookRating,
+              comment: reviewComment.trim(),
+              has_spoiler: reviewHasSpoiler,
+            })
+          } catch (revErr) {
+            console.warn('Aviso ao salvar avaliação na sessão:', revErr)
+          }
+        }
+
         onSuccess(res.session)
         onClose()
       } else {
@@ -148,6 +182,19 @@ export function LogSessionModal({
         if (willCompleteBook) {
           triggerConfetti()
         }
+
+        if (enableReview && activeBook.book?.id) {
+          try {
+            await createBookReview(activeBook.book.id, {
+              rating: bookRating,
+              comment: reviewComment.trim(),
+              has_spoiler: reviewHasSpoiler,
+            })
+          } catch (revErr) {
+            console.warn('Aviso ao salvar avaliação na sessão:', revErr)
+          }
+        }
+
         onSuccess(res.session)
         onClose()
       }
@@ -329,6 +376,78 @@ export function LogSessionModal({
                 placeholder="Registre suas anotações, aprendizados, reflexões ou uma citação marcante..."
                 minHeight="90px"
               />
+            </div>
+
+            {/* Avaliação do Livro (Opcional ou destacada ao concluir a leitura) */}
+            <div className="pt-3 border-t border-slate-800/80 space-y-3">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setEnableReview((prev) => !prev)}
+                  className="flex items-center gap-2 text-xs font-bold text-amber-400 hover:text-amber-300 transition cursor-pointer"
+                >
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                  <span>
+                    {enableReview
+                      ? 'Ocultar avaliação do livro'
+                      : willCompleteBook
+                      ? '✨ Avaliar o livro ao concluir'
+                      : 'Avaliar este livro (opcional)'}
+                  </span>
+                </button>
+                {enableReview && (
+                  <span className="text-[11px] font-extrabold text-amber-400">
+                    {bookRating.toFixed(1)} / 10
+                  </span>
+                )}
+              </div>
+
+              {enableReview && (
+                <div className="bg-slate-950/80 border border-amber-500/30 rounded-2xl p-3.5 space-y-3 animate-in fade-in duration-200">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
+                      <span>Nota do Livro</span>
+                      <span className="text-[11px] text-slate-500">Permite notas quebradas (step 0.5)</span>
+                    </label>
+                    <StarRating value={bookRating} onChange={setBookRating} />
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-slate-300 p-2.5 bg-slate-900 border border-slate-800 rounded-xl hover:border-slate-700 transition">
+                      <input
+                        type="checkbox"
+                        checked={reviewHasSpoiler}
+                        onChange={(e) => setReviewHasSpoiler(e.target.checked)}
+                        className="w-4 h-4 text-amber-500 bg-slate-950 border-slate-700 rounded focus:ring-amber-500 focus:ring-2 cursor-pointer"
+                      />
+                      <div className="flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span className="font-semibold text-white">Contém spoilers</span>
+                        <span className="text-[11px] text-slate-500 hidden sm:inline">
+                          (oculta a resenha para outros leitores)
+                        </span>
+                      </div>
+                    </label>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-center text-xs">
+                      <label className="font-medium text-slate-300">Resenha ou comentário sobre o livro</label>
+                      <span className="text-[10px] text-slate-500 font-mono">
+                        {reviewComment.length} / 1000
+                      </span>
+                    </div>
+                    <textarea
+                      rows={3}
+                      maxLength={1000}
+                      value={reviewComment}
+                      onChange={(e) => setReviewComment(e.target.value)}
+                      placeholder="Deixe sua análise, resenha ou considerações finais sobre a obra..."
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-800 focus:border-amber-500 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden transition resize-y"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

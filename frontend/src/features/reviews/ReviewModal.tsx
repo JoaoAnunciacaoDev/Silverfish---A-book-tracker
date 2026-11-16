@@ -7,10 +7,14 @@ import {
 } from '@/api/reviews'
 import type { BookReview } from '@/types/review'
 import type { UserBook } from '@/types/library'
+import { StarRating } from '@/components/ui/StarRating'
 import {
+  AlertTriangle,
   Calendar,
   Clock,
   Edit2,
+  Eye,
+  EyeOff,
   Loader2,
   MessageSquare,
   Plus,
@@ -36,10 +40,15 @@ export function ReviewModal({ item, isOpen, onClose, currentUserId }: ReviewModa
 
   // Form states
   const [rating, setRating] = useState<number>(10)
-  const [hoverRating, setHoverRating] = useState<number | null>(null)
   const [comment, setComment] = useState('')
+  const [hasSpoiler, setHasSpoiler] = useState(false)
   const [editingReviewId, setEditingReviewId] = useState<string | null>(null)
   const [isFormVisible, setIsFormVisible] = useState(false)
+  const [revealedSpoilers, setRevealedSpoilers] = useState<Record<string, boolean>>({})
+
+  const toggleRevealSpoiler = (id: string) => {
+    setRevealedSpoilers((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
 
   const fetchReviews = useCallback(async () => {
     if (!item?.book?.id) return
@@ -66,8 +75,10 @@ export function ReviewModal({ item, isOpen, onClose, currentUserId }: ReviewModa
       setError(null)
       setRating(10)
       setComment('')
+      setHasSpoiler(false)
       setEditingReviewId(null)
       setIsFormVisible(false)
+      setRevealedSpoilers({})
       fetchReviews()
     }
   }, [isOpen, item, fetchReviews])
@@ -78,6 +89,7 @@ export function ReviewModal({ item, isOpen, onClose, currentUserId }: ReviewModa
     setEditingReviewId(rev.id)
     setRating(rev.rating)
     setComment(rev.comment || '')
+    setHasSpoiler(Boolean(rev.has_spoiler))
     setIsFormVisible(true)
   }
 
@@ -85,6 +97,7 @@ export function ReviewModal({ item, isOpen, onClose, currentUserId }: ReviewModa
     setEditingReviewId(null)
     setRating(10)
     setComment('')
+    setHasSpoiler(false)
     if (reviews.length > 0) {
       setIsFormVisible(false)
     }
@@ -100,11 +113,13 @@ export function ReviewModal({ item, isOpen, onClose, currentUserId }: ReviewModa
         await updateReview(editingReviewId, {
           rating,
           comment: comment.trim(),
+          has_spoiler: hasSpoiler,
         })
       } else {
         await createBookReview(item.book.id, {
           rating,
           comment: comment.trim(),
+          has_spoiler: hasSpoiler,
         })
       }
 
@@ -145,8 +160,6 @@ export function ReviewModal({ item, isOpen, onClose, currentUserId }: ReviewModa
     })
   }
 
-  const currentDisplayRating = hoverRating !== null ? hoverRating : rating
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-xs">
       <div className="relative w-full max-w-xl max-h-[90dvh] flex flex-col bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -185,18 +198,7 @@ export function ReviewModal({ item, isOpen, onClose, currentUserId }: ReviewModa
                 {count > 0 ? average.toFixed(1) : '-'}
               </div>
               <div>
-                <div className="flex items-center space-x-1">
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((starVal) => (
-                    <Star
-                      key={starVal}
-                      className={`w-3.5 h-3.5 ${
-                        starVal <= Math.round(average)
-                          ? 'fill-amber-400 text-amber-400'
-                          : 'text-slate-700'
-                      }`}
-                    />
-                  ))}
-                </div>
+                <StarRating value={average} readOnly size="sm" showBadge={false} />
                 <p className="text-[11px] text-slate-400 mt-1">
                   {count} {count === 1 ? 'avaliação registrada' : 'avaliações registradas'}
                 </p>
@@ -222,43 +224,36 @@ export function ReviewModal({ item, isOpen, onClose, currentUserId }: ReviewModa
             >
               <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                 <span className="text-xs font-bold text-amber-300">
-                  {editingReviewId ? 'Editar Avaliação' : 'Registrar Avaliação (0 a 10)'}
+                  {editingReviewId ? 'Editar Avaliação' : 'Registrar Avaliação (0 a 10 com step 0.5)'}
                 </span>
                 <span className="text-sm font-extrabold text-amber-400">
-                  {currentDisplayRating} / 10
+                  {rating.toFixed(1)} / 10
                 </span>
               </div>
 
-              {/* Seletor de Estrelas (0 a 10) */}
+              {/* Seletor de Estrelas com step de 0.5 */}
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-300">Sua Nota em Estrelas</label>
-                <div className="flex flex-wrap items-center gap-1 sm:space-x-1 py-1">
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
-                    <button
-                      key={num}
-                      type="button"
-                      onClick={() => setRating(num)}
-                      onMouseEnter={() => setHoverRating(num)}
-                      onMouseLeave={() => setHoverRating(null)}
-                      className="p-1 text-slate-600 hover:scale-125 transition-transform cursor-pointer"
-                    >
-                      <Star
-                        className={`w-4 h-4 sm:w-5 sm:h-5 ${
-                          num <= currentDisplayRating
-                            ? 'fill-amber-400 text-amber-400'
-                            : 'text-slate-700'
-                        }`}
-                      />
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setRating(0)}
-                    className="ml-2 text-[10px] text-slate-500 hover:text-slate-300 underline cursor-pointer"
-                  >
-                    Nota 0
-                  </button>
-                </div>
+                <label className="text-xs font-medium text-slate-300">Sua Nota em Estrelas (permite 0.5)</label>
+                <StarRating value={rating} onChange={setRating} />
+              </div>
+
+              {/* Checkbox de Spoiler */}
+              <div>
+                <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-slate-300 p-2.5 bg-slate-900 border border-slate-800 rounded-xl hover:border-slate-700 transition">
+                  <input
+                    type="checkbox"
+                    checked={hasSpoiler}
+                    onChange={(e) => setHasSpoiler(e.target.checked)}
+                    className="w-4 h-4 text-amber-500 bg-slate-950 border-slate-700 rounded focus:ring-amber-500 focus:ring-2 cursor-pointer"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="font-semibold text-white">Contém spoilers</span>
+                    <span className="text-[11px] text-slate-500 hidden sm:inline">
+                      (o texto será ocultado para não estragar a experiência de outros leitores)
+                    </span>
+                  </div>
+                </label>
               </div>
 
               {/* Comentário (limitado a 1000 caracteres) */}
@@ -324,6 +319,7 @@ export function ReviewModal({ item, isOpen, onClose, currentUserId }: ReviewModa
                 {reviews.map((rev) => {
                   const isMine = currentUserId ? rev.user_id === currentUserId : true
                   const isEdited = rev.updated_at && rev.created_at !== rev.updated_at
+                  const isSpoilerRevealed = Boolean(revealedSpoilers[rev.id])
 
                   return (
                     <div
@@ -332,21 +328,15 @@ export function ReviewModal({ item, isOpen, onClose, currentUserId }: ReviewModa
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center space-x-2">
-                          <div className="flex items-center space-x-0.5">
-                            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((s) => (
-                              <Star
-                                key={s}
-                                className={`w-3 h-3 ${
-                                  s <= rev.rating
-                                    ? 'fill-amber-400 text-amber-400'
-                                    : 'text-slate-800'
-                                }`}
-                              />
-                            ))}
-                          </div>
+                          <StarRating value={rev.rating} readOnly size="sm" showBadge={false} />
                           <span className="text-xs font-extrabold text-amber-400">
-                            {rev.rating}/10
+                            {rev.rating.toFixed(1)}/10
                           </span>
+                          {rev.has_spoiler && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                              <AlertTriangle className="w-3 h-3" /> Spoiler
+                            </span>
+                          )}
                         </div>
 
                         {/* Ações para o dono da avaliação */}
@@ -371,9 +361,40 @@ export function ReviewModal({ item, isOpen, onClose, currentUserId }: ReviewModa
                       </div>
 
                       {rev.comment && (
-                        <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-wrap">
-                          {rev.comment}
-                        </p>
+                        <div>
+                          {rev.has_spoiler && !isSpoilerRevealed ? (
+                            <div className="p-3 rounded-xl bg-slate-900 border border-slate-800/80 flex items-center justify-between text-xs">
+                              <span className="text-slate-400 italic flex items-center gap-1.5">
+                                <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                                Comentário oculto por conter spoiler.
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => toggleRevealSpoiler(rev.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>Ver comentário</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="space-y-1">
+                              <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-wrap">
+                                {rev.comment}
+                              </p>
+                              {rev.has_spoiler && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleRevealSpoiler(rev.id)}
+                                  className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-300 transition cursor-pointer"
+                                >
+                                  <EyeOff className="w-3 h-3" />
+                                  <span>Ocultar spoiler</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       )}
 
                       <div className="flex flex-wrap items-center gap-3 pt-1 text-[10px] text-slate-500 border-t border-slate-900">

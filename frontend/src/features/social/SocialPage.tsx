@@ -24,6 +24,7 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { UserProfileModal } from './UserProfileModal'
 import { triggerConfetti } from '@/components/ui/confetti'
 import {
+  AlertTriangle,
   Flame,
   Trophy,
   BookOpen,
@@ -44,6 +45,8 @@ import {
   MessageSquare,
   Send,
   Calendar,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 
 const CURRENT_YEAR = new Date().getFullYear()
@@ -63,6 +66,18 @@ export function SocialPage() {
   const [likesModalActivityId, setLikesModalActivityId] = useState<string | null>(null)
   const [activityLikers, setActivityLikers] = useState<ActivityLiker[]>([])
   const [isLikersLoading, setIsLikersLoading] = useState(false)
+
+  // Review Spoilers & Read More State
+  const [expandedReviewIds, setExpandedReviewIds] = useState<Record<string, boolean>>({})
+  const [revealedFeedSpoilers, setRevealedFeedSpoilers] = useState<Record<string, boolean>>({})
+
+  const toggleExpandReview = (id: string) => {
+    setExpandedReviewIds((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  const toggleFeedSpoiler = (id: string) => {
+    setRevealedFeedSpoilers((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
 
   // Rankings State
   const [rankingCriterion, setRankingCriterion] = useState<'pages' | 'books' | 'streak'>('pages')
@@ -490,18 +505,80 @@ export function SocialPage() {
                           </div>
                         )}
 
-                        {item.type === 'REVIEW_POSTED' && (
-                          <div className="mt-1.5 p-2.5 bg-yellow-500/10 border border-yellow-500/20 rounded-2xl">
-                            <div className="flex items-center gap-1.5 text-xs text-yellow-400 font-bold mb-1">
-                              <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                              <span>Avaliou com nota {meta.rating}/10</span>
-                              <span className="text-slate-300 font-normal">"{meta.book_title}"</span>
+                        {item.type === 'REVIEW_POSTED' && (() => {
+                          const isExpanded = Boolean(expandedReviewIds[item.id])
+                          const isSpoilerRevealed = Boolean(revealedFeedSpoilers[item.id])
+                          const isSpoiler = Boolean(meta.has_spoiler)
+                          const comment = meta.comment || ''
+                          const formattedRating = meta.rating !== undefined ? Number(meta.rating).toFixed(1) : '-'
+
+                          return (
+                            <div className="mt-1.5 p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-2xl space-y-2">
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs text-yellow-400 font-bold">
+                                <Star className="w-4 h-4 fill-yellow-400 text-yellow-400 shrink-0" />
+                                <span>Avaliou com nota {formattedRating}/10</span>
+                                <span className="text-slate-300 font-normal">"{meta.book_title}"</span>
+                                {isSpoiler && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                                    <AlertTriangle className="w-3 h-3" /> Spoiler
+                                  </span>
+                                )}
+                              </div>
+
+                              {comment && (
+                                <div>
+                                  {isSpoiler && !isSpoilerRevealed ? (
+                                    <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+                                      <span className="text-slate-400 italic flex items-center gap-1.5 text-[11px]">
+                                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                        Avaliação oculta por conter spoilers.
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleFeedSpoiler(item.id)}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold transition cursor-pointer"
+                                      >
+                                        <Eye className="w-3 h-3" />
+                                        <span>Revelar</span>
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="space-y-1.5">
+                                      <p
+                                        className={`text-xs text-slate-200 leading-relaxed ${
+                                          isExpanded ? 'whitespace-pre-wrap' : 'line-clamp-2'
+                                        }`}
+                                      >
+                                        "{comment}"
+                                      </p>
+                                      <div className="flex items-center gap-3 pt-0.5">
+                                        {comment.length > 100 && (
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleExpandReview(item.id)}
+                                            className="text-[11px] font-bold text-amber-400 hover:text-amber-300 hover:underline transition cursor-pointer"
+                                          >
+                                            {isExpanded ? 'Ler menos' : 'Ler mais...'}
+                                          </button>
+                                        )}
+                                        {isSpoiler && (
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleFeedSpoiler(item.id)}
+                                            className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-400 transition cursor-pointer"
+                                          >
+                                            <EyeOff className="w-3 h-3" />
+                                            <span>Ocultar spoiler</span>
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                            {meta.comment && (
-                              <p className="text-xs text-slate-300 italic line-clamp-2">"{meta.comment}"</p>
-                            )}
-                          </div>
-                        )}
+                          )
+                        })()}
 
                         {item.type === 'ACHIEVEMENT_UNLOCKED' && (
                           <div className="flex items-center gap-2 mt-1.5 p-2.5 bg-teal-500/10 border border-teal-500/20 rounded-2xl">

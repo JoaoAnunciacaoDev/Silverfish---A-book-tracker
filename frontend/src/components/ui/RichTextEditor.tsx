@@ -13,7 +13,9 @@ import {
   Underline,
 } from 'lucide-react'
 import {
+  DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
+  FONT_FAMILIES,
   FONT_SIZES,
   isContentEmpty,
 } from './richText'
@@ -42,6 +44,7 @@ export function RichTextEditor({
   const [textAlign, setTextAlign] = useState<'left' | 'center' | 'justify' | 'right'>('left')
   const [isIndented, setIsIndented] = useState(false)
   const [currentFontSize, setCurrentFontSize] = useState<string>(DEFAULT_FONT_SIZE)
+  const [currentFontFamily, setCurrentFontFamily] = useState<string>(DEFAULT_FONT_FAMILY)
   const [isEditorFocused, setIsEditorFocused] = useState(false)
 
   // Salva a seleção ativa no editor para quando o usuário interagir com a barra de ferramentas
@@ -99,11 +102,15 @@ export function RichTextEditor({
       anchor.nodeType === Node.TEXT_NODE ? anchor.parentElement : (anchor as HTMLElement)
 
     let detectedSize = DEFAULT_FONT_SIZE
+    let detectedFamily = DEFAULT_FONT_FAMILY
     let detectedIndent = false
 
     while (el && el !== editorRef.current) {
       if (el.style && el.style.fontSize && detectedSize === DEFAULT_FONT_SIZE) {
         detectedSize = el.style.fontSize
+      }
+      if (el.style && el.style.fontFamily && detectedFamily === DEFAULT_FONT_FAMILY) {
+        detectedFamily = el.style.fontFamily
       }
 
       if (currentAlign === 'left') {
@@ -130,6 +137,7 @@ export function RichTextEditor({
     }
 
     setCurrentFontSize(detectedSize)
+    setCurrentFontFamily(detectedFamily)
     setTextAlign(currentAlign)
     setIsIndented(detectedIndent)
   }, [])
@@ -143,6 +151,60 @@ export function RichTextEditor({
     updateActiveFormats()
     saveSelection()
   }, [onChange, updateActiveFormats, saveSelection])
+
+  // Aplica tipo de fonte / família tipográfica
+  const handleFontFamilyChange = (family: string) => {
+    if (!editorRef.current) return
+    editorRef.current.focus()
+    restoreSelection()
+
+    const selection = window.getSelection()
+    if (!selection || selection.rangeCount === 0) return
+
+    if (!selection.isCollapsed) {
+      document.execCommand('styleWithCSS', false, 'false')
+      document.execCommand('fontName', false, family)
+
+      const fonts = editorRef.current.querySelectorAll('font[face]')
+      fonts.forEach((font) => {
+        const span = document.createElement('span')
+        span.style.fontFamily = family
+        span.innerHTML = font.innerHTML
+        font.parentNode?.replaceChild(span, font)
+      })
+    } else {
+      const range = selection.getRangeAt(0)
+      let parent = range.commonAncestorContainer.parentElement
+      let existingSpan: HTMLElement | null = null
+
+      while (parent && parent !== editorRef.current) {
+        if (parent.tagName === 'SPAN' && parent.style.fontFamily) {
+          existingSpan = parent
+          break
+        }
+        parent = parent.parentElement
+      }
+
+      if (existingSpan) {
+        existingSpan.style.fontFamily = family
+      } else {
+        const span = document.createElement('span')
+        span.style.fontFamily = family
+        const zwsp = document.createTextNode('\u200B')
+        span.appendChild(zwsp)
+        range.insertNode(span)
+
+        const newRange = document.createRange()
+        newRange.setStart(zwsp, 1)
+        newRange.collapse(true)
+        selection.removeAllRanges()
+        selection.addRange(newRange)
+      }
+    }
+
+    setCurrentFontFamily(family)
+    handleInput()
+  }
 
   // Aplica tamanho de fonte
   const handleFontSizeChange = (sizePx: string) => {
@@ -307,6 +369,23 @@ export function RichTextEditor({
             {FONT_SIZES.map((fs) => (
               <option key={fs.value} value={fs.value}>
                 {fs.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Seletor de Tipo de Letra (Família Tipográfica) */}
+        <div className="flex items-center gap-1 pr-1 mr-0.5 border-r border-slate-800">
+          <select
+            value={currentFontFamily}
+            onMouseDown={saveSelection}
+            onChange={(e) => handleFontFamilyChange(e.target.value)}
+            className="bg-slate-950 text-slate-200 border border-slate-800 hover:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-medium focus:outline-hidden focus:border-emerald-500 cursor-pointer transition"
+            title="Tipo de letra"
+          >
+            {FONT_FAMILIES.map((ff) => (
+              <option key={ff.value} value={ff.value}>
+                {ff.label}
               </option>
             ))}
           </select>
