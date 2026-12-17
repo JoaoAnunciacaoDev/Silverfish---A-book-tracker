@@ -55,3 +55,13 @@ export async function importBook(input: ImportBookInput): Promise<{ message: str
     body: JSON.stringify(input),
   })
 }
+
+export async function updateBookCover(
+  id: string,
+  coverUrl: string
+): Promise<{ message: string; book: Book }> {
+  return apiClient<{ message: string; book: Book }>(`/api/books/${id}/cover`, {
+    method: 'PATCH',
+    body: JSON.stringify({ cover_url: coverUrl }),
+  })
+}

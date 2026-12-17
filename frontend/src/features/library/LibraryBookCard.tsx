@@ -3,6 +3,7 @@ import {
   Archive,
   BookOpen,
   Calendar,
+  Camera,
   CheckCircle2,
   Clock,
   Heart,
@@ -25,6 +26,8 @@ interface LibraryBookCardProps {
   onRemove: (id: string) => void
   onOpenReview?: (item: UserBook) => void
   onEditReadDate?: (item: UserBook) => void
+  canEditCover?: boolean
+  onEditCover?: (item: UserBook) => void
 }
 
 const statusConfig: Record<
@@ -78,6 +81,8 @@ export function LibraryBookCard({
   onRemove,
   onOpenReview,
   onEditReadDate,
+  canEditCover = false,
+  onEditCover,
 }: LibraryBookCardProps) {
   const [showMenu, setShowMenu] = useState(false)
   const currentConfig = statusConfig[item.status] || statusConfig.want_to_read
@@ -103,6 +108,19 @@ export function LibraryBookCard({
                 <BookOpen className="w-8 h-8 text-slate-600 mb-1" />
                 <span className="text-[10px] leading-tight font-medium">Sem capa</span>
               </div>
+            )}
+
+            {canEditCover && onEditCover && (
+              <button
+                type="button"
+                onClick={() => onEditCover(item)}
+                title="Alterar capa do livro"
+                aria-label={`Alterar capa de ${item.book.title}`}
+                className="absolute inset-0 bg-slate-950/60 opacity-0 hover:opacity-100 focus:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 text-white cursor-pointer"
+              >
+                <Camera className="w-4 h-4 text-emerald-400" />
+                <span className="text-[10px] font-semibold">Alterar capa</span>
+              </button>
             )}
           </div>
 
@@ -227,18 +245,28 @@ export function LibraryBookCard({
           </div>
         ) : item.status === 'read' ? (
           <div className="flex-1 flex items-center justify-between gap-2">
-            <button
-              onClick={() => onEditReadDate?.(item)}
-              className="py-1 px-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/60 text-xs font-medium transition cursor-pointer flex items-center gap-1.5"
-              title="Clique para definir ou alterar a data em que você leu este livro"
-            >
-              <Calendar className="w-3.5 h-3.5 text-indigo-400" />
-              <span>{formatFinishedDate(item.finished_at) || 'Definir data'}</span>
-            </button>
+            {onLogSession ? (
+              <button
+                onClick={() => onLogSession(item)}
+                className="flex-1 py-1.5 px-2.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-300 border border-emerald-500/25 text-xs font-semibold transition cursor-pointer text-center"
+                title="Registrar sessão de leitura deste livro concluído"
+              >
+                Registrar Leitura
+              </button>
+            ) : (
+              <button
+                onClick={() => onEditReadDate?.(item)}
+                className="py-1 px-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/60 text-xs font-medium transition cursor-pointer flex items-center gap-1.5"
+                title="Clique para definir ou alterar a data em que você leu este livro"
+              >
+                <Calendar className="w-3.5 h-3.5 text-indigo-400" />
+                <span>{formatFinishedDate(item.finished_at) || 'Definir data'}</span>
+              </button>
+            )}
             {onOpenReview && (
               <button
                 onClick={() => onOpenReview(item)}
-                className="py-1.5 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 text-xs font-semibold transition cursor-pointer flex items-center space-x-1.5"
+                className="py-1.5 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 text-xs font-semibold transition cursor-pointer flex items-center space-x-1.5 shrink-0"
               >
                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                 <span>Avaliar</span>
@@ -330,15 +358,42 @@ export function LibraryBookCard({
                     <span>Marcar como Lido</span>
                   </button>
                 ) : (
+                  <>
+                    {onLogSession && (
+                      <button
+                        onClick={() => {
+                          onLogSession(item)
+                          setShowMenu(false)
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-emerald-300 hover:bg-emerald-500/10 transition flex items-center space-x-2"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Registrar Leitura</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={() => {
+                        onEditReadDate?.(item)
+                        setShowMenu(false)
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center space-x-2"
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-indigo-400" />
+                      <span>Data de Conclusão</span>
+                    </button>
+                  </>
+                )}
+
+                {canEditCover && onEditCover && (
                   <button
                     onClick={() => {
-                      onEditReadDate?.(item)
+                      onEditCover(item)
                       setShowMenu(false)
                     }}
                     className="w-full text-left px-2.5 py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center space-x-2"
                   >
-                    <Calendar className="w-3.5 h-3.5 text-indigo-400" />
-                    <span>Data de Conclusão</span>
+                    <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Alterar Capa</span>
                   </button>
                 )}
 

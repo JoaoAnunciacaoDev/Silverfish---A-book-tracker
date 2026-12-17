@@ -108,15 +108,32 @@ func CreateBookHandler(c *gin.Context) {
 		if request.ShelfStatus != "" && schemas.IsValidUserBookStatus(request.ShelfStatus) {
 			status = request.ShelfStatus
 		}
+		now := time.Now()
+		var startedAt *time.Time
+		var finishedAt *time.Time
+		currentPage := 0
+
+		if status == schemas.StatusReading {
+			startedAt = &now
+		} else if status == schemas.StatusRead {
+			startedAt = &now
+			finishedAt = &now
+			if book.PageCount > 0 {
+				currentPage = book.PageCount
+			}
+		}
+
 		userBook := schemas.UserBook{
 			ID:          uuid.NewString(),
 			UserID:      user.ID,
 			BookID:      book.ID,
 			Status:      status,
 			Favorite:    false,
-			CurrentPage: 0,
-			CreatedAt:   time.Now(),
-			UpdatedAt:   time.Now(),
+			CurrentPage: currentPage,
+			StartedAt:   startedAt,
+			FinishedAt:  finishedAt,
+			CreatedAt:   now,
+			UpdatedAt:   now,
 		}
 		_ = db.Create(&userBook).Error
 	}

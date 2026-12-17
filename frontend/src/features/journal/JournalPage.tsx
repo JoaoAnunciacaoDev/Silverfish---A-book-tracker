@@ -124,9 +124,23 @@ export function JournalPage() {
     queryClient.invalidateQueries({ queryKey: ['achievements'] })
   }
 
-  // Lista de livros disponíveis para nova leitura (prioriza lendo e quer ler)
+  // Lista de livros disponíveis para nova leitura (prioriza lendo, quero ler e inclui já lidos para registro retroativo)
   const activeBooks = useMemo(() => {
-    return libraryBooks.filter((b) => b.status === 'reading' || b.status === 'want_to_read')
+    const priority: Record<string, number> = {
+      reading: 0,
+      want_to_read: 1,
+      read: 2,
+      paused: 3,
+    }
+    return libraryBooks
+      .filter(
+        (b) =>
+          b.status === 'reading' ||
+          b.status === 'want_to_read' ||
+          b.status === 'read' ||
+          b.status === 'paused'
+      )
+      .sort((a, b) => (priority[a.status] ?? 9) - (priority[b.status] ?? 9))
   }, [libraryBooks])
 
   return (

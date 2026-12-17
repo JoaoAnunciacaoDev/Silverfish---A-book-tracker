@@ -135,11 +135,9 @@ func CreateReadingSessionHandler(c *gin.Context) {
 			return errors.New("livro nao encontrado na sua estante")
 		}
 
-		if userBook.Status == schemas.StatusRead {
-			return errors.New("este livro ja foi concluido")
-		}
+		wasAlreadyRead := userBook.Status == schemas.StatusRead
 
-		if request.StartPage < userBook.CurrentPage {
+		if !wasAlreadyRead && request.StartPage < userBook.CurrentPage {
 			return errors.New("a pagina inicial nao pode ser menor que o progresso atual do livro")
 		}
 
@@ -191,22 +189,33 @@ func CreateReadingSessionHandler(c *gin.Context) {
 		}
 
 		// Atualiza progresso do livro na estante
-		userBook.CurrentPage = request.EndPage
-		userBook.UpdatedAt = now
-
-		if userBook.Book.PageCount > 0 && userBook.CurrentPage >= userBook.Book.PageCount {
-			userBook.Status = schemas.StatusRead
-			if userBook.FinishedAt == nil {
-				userBook.FinishedAt = &now
-				justFinished = true
+		if wasAlreadyRead {
+			if request.EndPage > userBook.CurrentPage {
+				userBook.CurrentPage = request.EndPage
 			}
-		} else if userBook.Status == schemas.StatusWantToRead {
-			userBook.Status = schemas.StatusReading
+			if userBook.Book.PageCount > 0 && userBook.CurrentPage < userBook.Book.PageCount {
+				userBook.CurrentPage = userBook.Book.PageCount
+			}
 			if userBook.StartedAt == nil {
 				userBook.StartedAt = &now
-				justStarted = true
+			}
+		} else {
+			userBook.CurrentPage = request.EndPage
+			if userBook.Book.PageCount > 0 && userBook.CurrentPage >= userBook.Book.PageCount {
+				userBook.Status = schemas.StatusRead
+				if userBook.FinishedAt == nil {
+					userBook.FinishedAt = &now
+					justFinished = true
+				}
+			} else if userBook.Status == schemas.StatusWantToRead {
+				userBook.Status = schemas.StatusReading
+				if userBook.StartedAt == nil {
+					userBook.StartedAt = &now
+					justStarted = true
+				}
 			}
 		}
+		userBook.UpdatedAt = now
 
 		if err := tx.Save(&userBook).Error; err != nil {
 			return err

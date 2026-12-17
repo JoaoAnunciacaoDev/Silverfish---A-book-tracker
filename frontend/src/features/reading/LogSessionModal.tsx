@@ -103,15 +103,28 @@ export function LogSessionModal({
 
     if (activeBook) {
       const bookTotal = activeBook.book.page_count || 0
-      const nextEnd =
-        bookTotal > 0 ? Math.min(bookTotal, activeBook.current_page + 15) : activeBook.current_page + 15
-      setStartPage(activeBook.current_page)
+      const isAlreadyRead = activeBook.status === 'read'
+      const defaultStart = isAlreadyRead ? 0 : activeBook.current_page
+      const nextEnd = isAlreadyRead
+        ? bookTotal > 0
+          ? bookTotal
+          : 15
+        : bookTotal > 0
+        ? Math.min(bookTotal, activeBook.current_page + 15)
+        : activeBook.current_page + 15
+
+      const todayStr = getLocalTodayDateString()
+      const finishedDate = extractDateOnly(activeBook.finished_at)
+      const defaultReadAt =
+        isAlreadyRead && finishedDate && finishedDate <= todayStr ? finishedDate : todayStr
+
+      setStartPage(defaultStart)
       setEndPage(nextEnd)
-      setReadAt(getLocalTodayDateString())
+      setReadAt(defaultReadAt)
       setComprehension(4)
       setFeeling('Focado')
       setNotes('')
-      setEnableReview(nextEnd >= bookTotal && bookTotal > 0)
+      setEnableReview(!isAlreadyRead && nextEnd >= bookTotal && bookTotal > 0)
       setBookRating(10)
       setReviewComment('')
       setReviewHasSpoiler(false)
@@ -124,7 +137,8 @@ export function LogSessionModal({
   const bookPageCount = activeBook.book.page_count || 0
   const maxPage = bookPageCount > 0 ? bookPageCount : undefined
   const pagesRead = Math.max(0, endPage - startPage)
-  const willCompleteBook = bookPageCount > 0 && endPage >= bookPageCount
+  const isAlreadyRead = activeBook.status === 'read'
+  const willCompleteBook = !isAlreadyRead && bookPageCount > 0 && endPage >= bookPageCount
   const todayDateString = getLocalTodayDateString()
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -246,7 +260,9 @@ export function LogSessionModal({
                 >
                   {availableBooks.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.book.title} ({b.current_page}/{b.book.page_count || '?'} pág.)
+                      {b.status === 'read'
+                        ? `${b.book.title} (Lido · ${b.book.page_count || '?'} pág.)`
+                        : `${b.book.title} (${b.current_page}/${b.book.page_count || '?'} pág.)`}
                     </option>
                   ))}
                 </select>
@@ -308,6 +324,15 @@ export function LogSessionModal({
               <span className="text-slate-400">Total Lido Nesta Sessão</span>
               <span className="font-bold text-emerald-400">{pagesRead} páginas</span>
             </div>
+
+            {!isEditing && isAlreadyRead && (
+              <div className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-xl flex items-center space-x-2 text-xs text-indigo-300">
+                <CheckCircle className="w-4 h-4 shrink-0 text-indigo-400" />
+                <span>
+                  Livro já marcado como lido. Você pode registrar a leitura completa de uma vez ou em sessões separadas.
+                </span>
+              </div>
+            )}
 
             {willCompleteBook && (
               <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center space-x-2 text-xs text-emerald-400">

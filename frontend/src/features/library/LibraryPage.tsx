@@ -7,10 +7,13 @@ import {
   toggleFavorite,
   toggleInCollection,
 } from '@/api/library'
+import type { Book } from '@/types/book'
 import type { LibraryResponse, LibrarySummary, UserBook, UserBookStatus } from '@/types/library'
+import { useAuth } from '@/features/auth/AuthContext'
 import { LibraryBookCard } from './LibraryBookCard'
 import { UpdateProgressModal } from './UpdateProgressModal'
 import { MarkAsReadModal } from './MarkAsReadModal'
+import { UpdateBookCoverModal } from './UpdateBookCoverModal'
 import { LogSessionModal } from '@/features/reading/LogSessionModal'
 import { ReadingHistoryModal } from '@/features/reading/ReadingHistoryModal'
 import { ReviewModal } from '@/features/reviews/ReviewModal'
@@ -47,6 +50,7 @@ const EMPTY_SUMMARY: LibrarySummary = {
 }
 
 export function LibraryPage({ onNavigateToCatalog }: LibraryPageProps) {
+  const { user } = useAuth()
   const queryClient = useQueryClient()
   const [activeFilter, setActiveFilter] = useState<'all' | UserBookStatus | 'favorites' | 'in_collection'>('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -55,6 +59,7 @@ export function LibraryPage({ onNavigateToCatalog }: LibraryPageProps) {
   const [selectedBookForSession, setSelectedBookForSession] = useState<UserBook | null>(null)
   const [selectedBookForReview, setSelectedBookForReview] = useState<UserBook | null>(null)
   const [selectedBookForReadDate, setSelectedBookForReadDate] = useState<UserBook | null>(null)
+  const [selectedBookForCover, setSelectedBookForCover] = useState<UserBook | null>(null)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const [goalRefreshKey, setGoalRefreshKey] = useState(0)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -206,6 +211,24 @@ export function LibraryPage({ onNavigateToCatalog }: LibraryPageProps) {
     } catch {
       showToast('Erro ao atualizar coleção')
     }
+  }
+
+  const canEditBookCover = (book: Book) => {
+    if (book.open_library_key) return false
+    if (!user) return false
+    return book.created_by === user.id || user.role === 'SUPERUSER'
+  }
+
+  const handleCoverUpdated = (updatedBook: Book) => {
+    updateCachedLibrary((prev) => ({
+      ...prev,
+      items: prev.items.map((item) =>
+        item.book.id === updatedBook.id ? { ...item, book: updatedBook } : item
+      ),
+    }))
+    showToast(`Capa de "${updatedBook.title}" atualizada com sucesso!`)
+    queryClient.invalidateQueries({ queryKey: ['library'] })
+    queryClient.invalidateQueries({ queryKey: ['reading-sessions'] })
   }
 
   const handleRemove = async (id: string) => {
@@ -421,6 +444,8 @@ export function LibraryPage({ onNavigateToCatalog }: LibraryPageProps) {
               onRemove={handleRemove}
               onOpenReview={(book) => setSelectedBookForReview(book)}
               onEditReadDate={(book) => setSelectedBookForReadDate(book)}
+              canEditCover={canEditBookCover(item.book)}
+              onEditCover={(book) => setSelectedBookForCover(book)}
             />
           ))}
         </div>
@@ -459,6 +484,14 @@ export function LibraryPage({ onNavigateToCatalog }: LibraryPageProps) {
         isOpen={Boolean(selectedBookForSession)}
         onClose={() => setSelectedBookForSession(null)}
         onSuccess={handleSessionLogged}
+      />
+
+      {/* Modal de Atualização de Capa (Livros Manuais) */}
+      <UpdateBookCoverModal
+        book={selectedBookForCover?.book ?? null}
+        isOpen={Boolean(selectedBookForCover)}
+        onClose={() => setSelectedBookForCover(null)}
+        onSuccess={handleCoverUpdated}
       />
 
       {/* Modal de Historico de Sessoes (Etapa 7) */}

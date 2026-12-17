@@ -59,6 +59,7 @@ func initializeRoutes(r *gin.Engine, cfg *config.Config, db *gorm.DB) {
 		api.GET("/books/search-external", searchRateLimit, handler.SearchExternalBooksHandler)
 		api.POST("/books", middleware.RequireAuth(), handler.CreateBookHandler)
 		api.POST("/books/import", middleware.RequireAuth(), handler.ImportBookHandler)
+		api.PATCH("/books/:id/cover", middleware.RequireAuth(), handler.UpdateBookCoverHandler)
 
 		// Avaliações de Livros
 		api.GET("/books/:id/reviews", handler.ListBookReviewsHandler)
