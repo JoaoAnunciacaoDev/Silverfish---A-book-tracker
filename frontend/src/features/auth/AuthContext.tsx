@@ -11,7 +11,9 @@ const RETRY_DELAY_MS = 1200
 function readCachedUser(): User | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = window.localStorage.getItem(CACHED_USER_KEY)
+    const raw =
+      window.sessionStorage.getItem(CACHED_USER_KEY) ||
+      window.localStorage.getItem(CACHED_USER_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<User>
     if (parsed && typeof parsed.id === 'string' && typeof parsed.username === 'string') {
@@ -24,14 +26,28 @@ function readCachedUser(): User | null {
   }
 }
 
-function writeCachedUser(user: User | null): void {
+function writeCachedUser(user: User | null, persist?: boolean): void {
   if (typeof window === 'undefined') return
   try {
     if (user) {
       const { email: _email, ...safeUser } = user
-      window.localStorage.setItem(CACHED_USER_KEY, JSON.stringify(safeUser))
+      const serialized = JSON.stringify(safeUser)
+      const shouldPersist =
+        persist !== undefined
+          ? persist
+          : Boolean(window.localStorage.getItem(CACHED_USER_KEY)) ||
+            !window.sessionStorage.getItem(CACHED_USER_KEY)
+
+      if (shouldPersist) {
+        window.localStorage.setItem(CACHED_USER_KEY, serialized)
+        window.sessionStorage.removeItem(CACHED_USER_KEY)
+      } else {
+        window.sessionStorage.setItem(CACHED_USER_KEY, serialized)
+        window.localStorage.removeItem(CACHED_USER_KEY)
+      }
     } else {
       window.localStorage.removeItem(CACHED_USER_KEY)
+      window.sessionStorage.removeItem(CACHED_USER_KEY)
     }
   } catch {
     // Ignora erros de quota ou modo privado
@@ -155,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     requestSeqRef.current++
     const res = await authApi.login(data)
     setUser(res.user)
-    writeCachedUser(res.user)
+    writeCachedUser(res.user, Boolean(data.remember_me))
     setConnectionError(null)
     setIsReconnecting(false)
     setIsLoading(false)
@@ -166,6 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await login({
       email_or_username: data.username,
       password: data.password,
+      remember_me: true,
     })
   }
 

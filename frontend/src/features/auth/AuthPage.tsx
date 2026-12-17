@@ -13,6 +13,7 @@ export function AuthPage() {
   const [loginTarget, setLoginTarget] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
   const [showLoginPassword, setShowLoginPassword] = useState(false)
+  const [rememberMe, setRememberMe] = useState(false)
 
   // Formulário Cadastro
   const [displayName, setDisplayName] = useState('')
@@ -29,6 +30,7 @@ export function AuthPage() {
       await login({
         email_or_username: loginTarget,
         password: loginPassword,
+        remember_me: rememberMe,
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha ao autenticar')
@@ -141,6 +143,15 @@ export function AuthPage() {
                 </button>
               </div>
             </div>
+            <label className="flex items-center space-x-2.5 text-sm text-slate-300 cursor-pointer select-none pt-0.5">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="w-4 h-4 rounded bg-slate-950 border-slate-700 text-emerald-500 accent-emerald-500 focus:ring-emerald-500 focus:ring-offset-slate-900 cursor-pointer"
+              />
+              <span>Mantenha-me conectado</span>
+            </label>
             <button
               type="submit"
               disabled={loading}
@@ -216,6 +227,15 @@ export function AuthPage() {
                 </button>
               </div>
             </div>
+            <label className="flex items-center space-x-2.5 text-sm text-slate-300 cursor-pointer select-none pt-0.5">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="w-4 h-4 rounded bg-slate-950 border-slate-700 text-emerald-500 accent-emerald-500 focus:ring-emerald-500 focus:ring-offset-slate-900 cursor-pointer"
+              />
+              <span>Mantenha-me conectado</span>
+            </label>
             <button
               type="submit"
               disabled={loading}

@@ -23,6 +23,7 @@ export interface RegisterInput {
 export interface LoginInput {
   email_or_username: string
   password: string
+  remember_me?: boolean
 }
 
 export interface AuthResponse {

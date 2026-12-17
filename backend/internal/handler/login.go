@@ -14,9 +14,25 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+const (
+	defaultSessionDuration  = 24 * time.Hour
+	rememberSessionDuration = 30 * 24 * time.Hour
+)
+
 type LoginRequest struct {
 	EmailOrUsername string `json:"email_or_username"`
 	Password        string `json:"password"`
+	RememberMe      bool   `json:"remember_me"`
+}
+
+// SessionExpiration retorna a duração da sessão no banco e o Max-Age do cookie HTTP.
+// Quando rememberMe é falso, o cookie usa Max-Age=0 (cookie de sessão do navegador) e expira em 24h no servidor.
+// Quando rememberMe é verdadeiro, o cookie e a sessão persistem por 30 dias.
+func SessionExpiration(rememberMe bool) (time.Duration, int) {
+	if rememberMe {
+		return rememberSessionDuration, int(rememberSessionDuration.Seconds())
+	}
+	return defaultSessionDuration, 0
 }
 
 func (r *LoginRequest) Validate() error {
@@ -63,12 +79,14 @@ func LoginHandler(c *gin.Context) {
 	}
 	rawToken := hex.EncodeToString(rawTokenBytes)
 
+	sessionDuration, cookieMaxAge := SessionExpiration(request.RememberMe)
+
 	// Salva no banco o HMAC-SHA256 do token usando SESSION_SECRET
 	session := schemas.Session{
 		ID:        uuid.NewString(),
 		UserID:    user.ID,
 		Token:     HashSessionToken(rawToken),
-		ExpiresAt: time.Now().Add(7 * 24 * time.Hour),
+		ExpiresAt: time.Now().Add(sessionDuration),
 		CreatedAt: time.Now(),
 	}
 
@@ -87,7 +105,7 @@ func LoginHandler(c *gin.Context) {
 	c.SetCookie(
 		SessionCookieName,
 		rawToken,
-		int(7*24*60*60), // 7 dias
+		cookieMaxAge,
 		"/",
 		"",
 		isProd,
